@@ -73,7 +73,13 @@ const Scanning = () => {
       setView("disk");
     });
 
-    invoke("start_scanning", { path: disk, ratio: fullscan ? "0" : "0.001" });
+    // A small folder can finish before the listeners are registered: wait for them.
+    let left = false;
+    Promise.all([unlisten, unlisten2]).then(() => {
+      if (!left) {
+        invoke("start_scanning", { path: disk, ratio: fullscan ? "0" : "0.001" });
+      }
+    });
     // worker.current = new Worker(new URL("./space.worker.js", import.meta.url), {
     //   type: "module",
     // });
@@ -90,6 +96,7 @@ const Scanning = () => {
     //   }
     // };
     return () => {
+      left = true;
       unlisten.then((f) => f());
       unlisten2.then((f) => f());
       invoke("stop_scanning", { path: disk });

@@ -8,9 +8,9 @@ mod window_style;
 use regex::Regex;
 use serde::Serialize;
 use std::process::Command;
-use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use sysinfo::{DiskExt, System, SystemExt};
-use tauri::api::process::CommandChild;
 use tauri::Manager;
 
 #[cfg(target_os = "macos")]
@@ -111,8 +111,9 @@ fn show_in_folder(path: String) {
 // Learn more about Tauri commands at https://tauri.app/v1/guides/features/command
 #[tauri::command]
 fn get_disks() -> String {
-    let mut sys = System::new_all();
-    sys.refresh_all();
+    // Polled every 2 seconds: list the disks only, not every process too.
+    let mut sys = System::new();
+    sys.refresh_disks_list();
 
     let mut vec: Vec<SquirrelDisk> = Vec::new();
 
@@ -128,7 +129,7 @@ fn get_disks() -> String {
     serde_json::to_string(&vec).unwrap().into()
 }
 
-pub struct MyState(Mutex<Option<CommandChild>>);
+pub struct MyState(Mutex<Option<Arc<AtomicBool>>>);
 
 #[tauri::command]
 fn start_scanning(

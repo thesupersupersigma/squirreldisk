@@ -1,84 +1,71 @@
-# SquirrelDisk
+# SquirrelDisk, original UI
 
-<br>
-
-<p align="center">
-    <a href="https://github.com/adileo/squirreldisk"><img src="https://img.shields.io/github/v/release/adileo/squirreldisk?color=%23ff00a0&include_prereleases&label=version&sort=semver&style=flat-square"></a>
-     &nbsp;
-      <a href="https://github.com/adileo/squirreldisk"><img src="https://shields.io/badge/-ALPHA-orange?color=%23ff00a0&include_prereleases&label=status&sort=semver&style=flat-square"></a>
-    &nbsp;
-    <a href="https://github.com/adileo/squirreldisk"><img src="https://img.shields.io/badge/built_with-Rust-dca282.svg?style=flat-square"></a>
-     &nbsp;
-     <a href="https://discord.gg/Xp8QtMM65w"><img src="https://img.shields.io/badge/Discord-%235865F2.svg?style=flat-square&logo=discord&logoColor=white"></a>
-   
-</p>
-
-<div align="center">
-
-[![Windows Support](https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/adileo/squirreldisk/releases) [![Ubuntu Support](https://img.shields.io/badge/Ubuntu-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/adileo/squirreldisk/releases) [![Windows Support](https://img.shields.io/badge/MACOS-adb8c5?style=for-the-badge&logo=macos&logoColor=white)](https://github.com/adileo/squirreldisk/releases)
-
-</div>
+A fork of [SquirrelDisk](https://github.com/adileo/squirreldisk) that keeps the **original interface** (0.3.4, Tauri + React) and gives it the **fast scanner of SquirrelDisk 2**. It is not affiliated with the original project.
 
 ![Screenshot](/public/squirrel-demo-2.gif)
 
-## What's taking your hard disk space?
+## What's different from 0.3.4
 
-The easiest open source app you will ever use to detect huge files. Built with Rust + React (Tauri).
+- The bundled `pdu` program is replaced by a parallel scanner ported from SquirrelDisk 2
+- Online-only OneDrive / Dropbox / iCloud folders are skipped instead of being listed over the network
+- The disk list no longer reads every running process every 2 seconds
+- No auto-updater and no update popup
 
-Squirreldisk is an open source alternative to softwares like: WinDirStat, WizTree, TreeSize and DaisyDisk.
+Same PC, same folders, on Windows 10 (files already cached by the system):
 
-Some features:
+| Scan | 0.3.4 | This fork |
+|---|---|---|
+| `C:\Users` (1.5 million items) | 36-44 s | 8-9 s |
+| `C:\Windows`, full scan | 33 s | 13 s |
+| All of `C:\` | 97-107 s | 40-44 s |
 
-- Fast scan and deep directory scanning
+> **macOS is not tested.** The macOS fast path (`getattrlistbulk`) was written without a Mac. It only goes through an automatic test on GitHub's machines: nobody has used the app on a real Mac yet, and how much faster it is has not been measured. Linux has not been tried by hand either.
+
+## Features
+
+- Fast scan and deep directory scanning (right click a disk for a full scan)
 - Disk scanning or pick a directory
 - External disks real-time detection
 - A sunburst chart to quickly visualize the disk usage
 - Drag and drop: collect all items to be deleted
 - Right click on a folder/file to open the file explorer
-- Cross-Platform MacOS, Windows, Linux
-- Auto-updater: get notified when there is a new update (only on app launch - no notification spamming thanks)
+
+**Deleting is permanent**: files do not go to the Recycle Bin / Trash.
 
 ## Installation
 
-Please note that the current version is not 100% stable yet, and you may encounter bugs.
+Download the file for your computer from the [release page](https://github.com/thesupersupersigma/squirreldisk/releases):
 
-### Windows
+| System | Processor | File |
+|---|---|---|
+| Windows | 64-bit (most PCs) | `SquirrelDisk-windows-x64.msi`, or `-portable.exe` |
+| Windows | 32-bit | `SquirrelDisk-windows-x86.msi`, or `-portable.exe` |
+| Windows | ARM | `SquirrelDisk-windows-arm64-portable.exe` |
+| macOS | Apple silicon | `SquirrelDisk-macos-arm64.dmg` |
+| macOS | Intel | `SquirrelDisk-macos-x64.dmg` |
+| Linux | 64-bit | `SquirrelDisk-linux-x64.deb` or `.AppImage` |
+| Linux | ARM 64-bit | `SquirrelDisk-linux-arm64.deb` |
 
-1. Download the installer from the [release page](https://github.com/adileo/squirreldisk/releases)
-2. The binary is not signed so Windows could open a popup window warning you that the file is unsecure, just click on "More Information" > "Run Anyway"
+The files are not signed, so the system warns you the first time:
 
-[Why the binary isn't Codesigned and marked as unsafe?](https://news.ycombinator.com/item?id=19330062)
+- **Windows**: click "More info", then "Run anyway". The portable version needs the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 already has.
+- **macOS**: try to open the app once, then allow it in System Settings, Privacy & Security, "Open Anyway".
+- **Linux**: the packages need `webkit2gtk-4.0`, which Ubuntu 24.04 and later no longer have.
 
-### Ubuntu
+## Building
 
-1. Download the .deb package from the [release page](https://github.com/adileo/squirreldisk/releases)
-2. Install
+Needs [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and the [Tauri 1 prerequisites](https://v1.tauri.app/v1/guides/getting-started/prerequisites).
 
-### MacOS
+```sh
+npm ci
+npx tauri build -b none
+```
 
-1. Download the .dmg from the [release page](https://github.com/adileo/squirreldisk/releases)
-2. Install the app from the .dmg
-3. First time you open the App: `Right click > Open` once (it won't run, since the binaries are not signed an alert will appear), then do it again `Right click > Open` to bypass the issue, it won't happen again after the first time.
+The app ends up in `src-tauri/target/release`. Pushing a `v1*` tag builds every version above and publishes a release.
 
-## Disclaimer
+## Credits and license
 
-This app was a project from 2 years ago built in Electron in 2 days, I decided to port it to Tauri to achieve better performances and to make it Open Source. Yay.
+- [SquirrelDisk](https://github.com/adileo/squirreldisk) by adileo: the app, its interface and the scanner this one is ported from
+- [Tauri](https://github.com/tauri-apps/tauri)
 
-The code is still spaghetti and needs a lot of refactoring.
-
-## Bug Reporting
-
-If you find any bugs, please report it by submitting an issue on our [issue page](https://github.com/adileo/squirreldisk/issues) with a detailed explanation. Giving some screenshots would also be very helpful.
-
-## Feature Request
-
-You can also submit a feature request on our [issue page](https://github.com/adileo/squirreldisk/issues) or [discussions](https://github.com/adileo/squirreldisk/discussions) and we will try to implement it as soon as possible.
-
-## Contributions
-
-- [Join our Discord Server](https://discord.gg/Xp8QtMM65w)
-
-## Credits
-
-- [parallel-disk-usage](https://github.com/KSXGitHub/parallel-disk-usage)
-- [tauri](https://github.com/tauri-apps/tauri)
+[AGPL-3.0](LICENSE), like the original. Modified in 2026 as described above.

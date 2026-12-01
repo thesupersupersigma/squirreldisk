@@ -1,56 +1,99 @@
+# Pushing a v1* tag (v1, v1.0.1...) builds everything and publishes a release.
+# Running it by hand only builds: the files are in the run's artifacts.
 name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - 'v1*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  release:
+  build:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest, ubuntu-20.04, windows-latest]
-    runs-on: ${{ matrix.platform }}
-    environment: Prod
+        # Each one on its own kind of machine, so the tests run everywhere
+        include:
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, bundles: msi }
+          - { name: windows-x86, os: windows-latest, target: i686-pc-windows-msvc, bundles: msi }
+          # no .msi: this Tauri version cannot make one for ARM
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc, bundles: none }
+          - { name: macos-x64, os: macos-15-intel, target: x86_64-apple-darwin, bundles: dmg }
+          - { name: macos-arm64, os: macos-15, target: aarch64-apple-darwin, bundles: dmg }
+          # the newest Ubuntu that still has webkit2gtk 4.0
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: 'deb,appimage' }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, bundles: deb }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v5
 
-      - name: Install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-20.04'
-        # You can remove libayatana-appindicator3-dev if you don't use the system tray feature.
+      - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev librsvg2-dev
 
-      - name: Rust setup
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
+      # pinned: newer compilers keep breaking the old packages Tauri 1 needs
+      - uses: dtolnay/rust-toolchain@master
         with:
-          workspaces: './src-tauri -> target'
+          toolchain: 1.100.1
+          targets: ${{ matrix.target }}
 
-      - name: Sync node version and setup cache
-        uses: actions/setup-node@v3
+      - uses: actions/setup-node@v5
         with:
           node-version: 'lts/*'
-          cache: 'npm' # Set this to npm, yarn or pnpm.
 
-      - name: Install app dependencies and build web
-        # Remove `&& yarn build` if you build your frontend in `beforeBuildCommand`
-        run: npm i && npm run build # Change this to npm, yarn or pnpm.
-          
-      - name: Build the app
-        uses: tauri-apps/tauri-action@v0
+      - run: npm ci
+
+      - name: Build
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          TAURI_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+          # ad-hoc signature: without any, macOS calls a downloaded app damaged
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npx tauri build --target ${{ matrix.target }} -b ${{ matrix.bundles }}
+
+      - name: Test
+        working-directory: src-tauri
+        run: cargo test --release --locked --target ${{ matrix.target }}
+
+      - name: Collect
+        run: |
+          out=src-tauri/target/${{ matrix.target }}/release
+          mkdir -p dist-release "$out/bundle"
+          find "$out/bundle" -type f \( -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec sh -c 'cp "$1" "dist-release/SquirrelDisk-${{ matrix.name }}.${1##*.}"' _ {} \;
+          if [ "$RUNNER_OS" = Windows ]; then
+            # see src-tauri/build.rs
+            if grep -aqi vertdll.dll "$out/SquirrelDisk.exe"; then echo "linked to vertdll.dll"; exit 1; fi
+            cp "$out/SquirrelDisk.exe" "dist-release/SquirrelDisk-${{ matrix.name }}-portable.exe"
+          fi
+          ls -l dist-release
+
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ github.ref_name }} # This only works if your workflow triggers on new tags.
-          releaseName: 'App Name v__VERSION__' # tauri-action replaces \_\_VERSION\_\_ with the app version.
-          releaseBody: 'See the assets to download and install this version.'
-          releaseDraft: true
-          prerelease: false
+          name: ${{ matrix.name }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist-release
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist-release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "SquirrelDisk $GITHUB_REF_NAME" \
+            --notes "The original SquirrelDisk UI with the fast SquirrelDisk 2 scanner. The macOS builds have not been tried on a real Mac. Nothing is signed, see the README."

@@ -17,7 +17,7 @@ Same PC, same folders, on Windows 10 (files already cached by the system):
 |---|---|---|
 | `C:\Users` (1.5 million items) | 36-44 s | 8-9 s |
 | `C:\Windows`, full scan | 33 s | 13 s |
-| All of `C:\` | 97-107 s | 40-44 s |
+| All of `C:\` | 57-107 s | 20-44 s |
 
 > **macOS is not tested.** The macOS fast path (`getattrlistbulk`) was written without a Mac. It only goes through an automatic test on GitHub's machines: nobody has used the app on a real Mac yet, and how much faster it is has not been measured. Linux has not been tried by hand either.
 
